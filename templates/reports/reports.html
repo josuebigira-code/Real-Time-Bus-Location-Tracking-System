@@ -1,0 +1,108 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Reports | BusTrack Rwanda{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <h2 class="fw-bold">System Reports</h2>
+    <p class="text-muted">
+        Overview of buses, drivers, routes and transport operations.
+    </p>
+</div>
+
+<!-- Report statistics -->
+<div class="row g-3 mb-4">
+
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <i class="bi bi-bus-front fs-2 text-primary"></i>
+                <h3 class="fw-bold mt-2">{{ total_buses|default:"0" }}</h3>
+                <p class="text-muted mb-0">Total Buses</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <i class="bi bi-person-badge fs-2 text-success"></i>
+                <h3 class="fw-bold mt-2">{{ total_drivers|default:"0" }}</h3>
+                <p class="text-muted mb-0">Total Drivers</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <i class="bi bi-signpost-2 fs-2 text-warning"></i>
+                <h3 class="fw-bold mt-2">{{ total_routes|default:"0" }}</h3>
+                <p class="text-muted mb-0">Total Routes</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <i class="bi bi-geo-alt fs-2 text-danger"></i>
+                <h3 class="fw-bold mt-2">{{ total_trips|default:"0" }}</h3>
+                <p class="text-muted mb-0">Total Trips</p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Trip report table -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white">
+        <h5 class="fw-bold mb-0">Trip Activity Report</h5>
+    </div>
+
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Bus</th>
+                        <th>Driver</th>
+                        <th>Route</th>
+                        <th>Status</th>
+                        <th>Start Time</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for trip in trips %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ trip.bus.registration_number }}</td>
+                        <td>{{ trip.driver }}</td>
+                        <td>{{ trip.route }}</td>
+                        <td>
+                            <span class="badge bg-secondary">
+                                {{ trip.status }}
+                            </span>
+                        </td>
+                        <td>{{ trip.started_at|date:"d M Y, H:i" }}</td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            No trip records available.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

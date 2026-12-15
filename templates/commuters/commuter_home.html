@@ -1,0 +1,93 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Commuter Home | BusTrack Rwanda{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <h2 class="fw-bold">Welcome, {{ request.user.first_name|default:request.user.username }}</h2>
+    <p class="text-muted">
+        Find bus stops, follow journeys and check estimated arrival information.
+    </p>
+</div>
+
+<!-- Quick access -->
+<div class="row g-3 mb-4">
+
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <i class="bi bi-geo-alt fs-1 text-primary"></i>
+                <h5 class="fw-bold mt-3">Live Bus Tracking</h5>
+                <p class="text-muted">
+                    View the latest available bus location information.
+                </p>
+                <a href="/tracking/live/" class="btn btn-primary">
+                    Track Buses
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <i class="bi bi-signpost-2 fs-1 text-success"></i>
+                <h5 class="fw-bold mt-3">Available Routes</h5>
+                <p class="text-muted">
+                    Explore available public transport routes.
+                </p>
+                <a href="/routes/" class="btn btn-success">
+                    Explore Routes
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Saved bus stops -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white">
+        <h5 class="fw-bold mb-0">
+            <i class="bi bi-bookmark-star text-warning"></i>
+            My Saved Bus Stops
+        </h5>
+    </div>
+
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Bus Stop</th>
+                        <th>Latitude</th>
+                        <th>Longitude</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for saved in saved_stops %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ saved.bus_stop.name }}</td>
+                        <td>{{ saved.bus_stop.latitude }}</td>
+                        <td>{{ saved.bus_stop.longitude }}</td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-4">
+                            You have not saved any bus stops yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
