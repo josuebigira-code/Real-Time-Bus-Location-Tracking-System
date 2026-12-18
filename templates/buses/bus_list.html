@@ -5,18 +5,19 @@
 
 {% block content %}
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container py-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h2 class="fw-bold">Bus Management</h2>
         <p class="text-muted">View and manage registered buses.</p>
     </div>
 
-    <a href="#" class="btn btn-primary">
+    <a href="{% url 'bus_create' %}" class="btn btn-primary">
         <i class="bi bi-plus-circle"></i> Add Bus
     </a>
 </div>
 
-<div class="card shadow-sm border-0">
+<div class="card content-card border-0">
     <div class="card-header bg-white">
         <h5 class="mb-0 fw-bold">Registered Buses</h5>
     </div>
@@ -54,12 +55,13 @@
                         </td>
 
                         <td>
-                            <a href="#" class="btn btn-sm btn-outline-primary">
+                            <a href="{% url 'bus_edit' bus.pk %}" class="btn btn-sm btn-outline-primary">
                                 View
                             </a>
-                            <a href="#" class="btn btn-sm btn-outline-warning">
+                            <a href="{% url 'bus_edit' bus.pk %}" class="btn btn-sm btn-outline-warning">
                                 Edit
                             </a>
+                            <a href="{% url 'bus_delete' bus.pk %}" class="btn btn-sm btn-outline-danger" data-confirm="Delete this bus?">Delete</a>
                         </td>
                     </tr>
 
@@ -75,5 +77,5 @@
         </div>
     </div>
 </div>
-
+</div>
 {% endblock %}

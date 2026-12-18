@@ -26,6 +26,22 @@ class Driver(models.Model):
         related_name='drivers'
     )
 
+    assigned_bus = models.ForeignKey(
+        'buses.Bus',
+        on_delete=models.PROTECT,
+        related_name='assigned_drivers',
+        blank=True,
+        null=True,
+    )
+
+    assigned_route = models.ForeignKey(
+        'routes.Route',
+        on_delete=models.PROTECT,
+        related_name='assigned_drivers',
+        blank=True,
+        null=True,
+    )
+
     license_number = models.CharField(
         max_length=50,
         unique=True

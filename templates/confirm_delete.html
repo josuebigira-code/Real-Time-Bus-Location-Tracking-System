@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} | BusTrack Rwanda{% endblock %}
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card content-card border-0">
+                <div class="card-body p-4 text-center">
+                    <i class="bi bi-exclamation-triangle-fill text-danger fs-1"></i>
+                    <h2 class="h4 fw-bold mt-3">{{ title }}</h2>
+                    <p>Are you sure you want to delete <strong>{{ object }}</strong>?</p>
+                    <form method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger">Delete</button>
+                        <button type="button" class="btn btn-outline-secondary" onclick="history.back()">Cancel</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

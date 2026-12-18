@@ -4,68 +4,50 @@
 {% block title %}Register | BusTrack Rwanda{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center py-5">
-    <div class="col-md-7 col-lg-6">
-        <div class="card shadow border-0">
+<div class="container py-5">
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-7 col-xl-6">
+        <div class="card content-card border-0">
             <div class="card-body p-4 p-md-5">
 
                 <div class="text-center mb-4">
-                    <i class="bi bi-person-plus-fill text-primary fs-1"></i>
-                    <h3 class="fw-bold mt-2">Create Account</h3>
-                    <p class="text-muted">Join BusTrack Rwanda today</p>
+                    <span class="brand-mark mx-auto"><i class="bi bi-person-plus-fill"></i></span>
+                    <h1 class="h3 fw-bold mt-3">Create your passenger account</h1>
+                    <p class="text-muted">Plan trips, follow buses, and request seats.</p>
                 </div>
 
                 <form method="POST">
                     {% csrf_token %}
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            <div class="input-group">
+                                {{ field.as_widget }}
+                                {% if field.name == 'password' or field.name == 'confirm_password' %}
+                                    <button class="btn btn-outline-secondary" type="button" data-toggle-password="{{ field.id_for_label }}" aria-label="Show password">
+                                        <i class="bi bi-eye" aria-hidden="true"></i>
+                                    </button>
+                                {% endif %}
+                            </div>
+                            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                            {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|striptags }}</div>{% endif %}
+                        </div>
+                    {% endfor %}
 
-                    <div class="mb-3">
-                        <label class="form-label">Full Name</label>
-                        <input type="text" name="full_name"
-                               class="form-control" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Username</label>
-                        <input type="text" name="username"
-                               class="form-control" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Email Address</label>
-                        <input type="email" name="email"
-                               class="form-control" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Phone Number</label>
-                        <input type="tel" name="phone_number"
-                               class="form-control">
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Password</label>
-                        <input type="password" name="password"
-                               class="form-control" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Confirm Password</label>
-                        <input type="password" name="confirm_password"
-                               class="form-control" required>
-                    </div>
-
+                    <p class="small text-muted">Choose your own username and password. There is no shared default login; never use another passenger’s credentials.</p>
                     <button type="submit" class="btn btn-primary w-100 py-2">
-                        Create Account
+                        Create my account
                     </button>
                 </form>
 
                 <p class="text-center mt-4 mb-0">
                     Already have an account?
-                    <a href="/login/" class="text-decoration-none">Login</a>
+                    <a href="{% url 'login' %}" class="text-decoration-none">Sign in</a>
                 </p>
 
             </div>
         </div>
     </div>
+</div>
 </div>
 {% endblock %}

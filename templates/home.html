@@ -2,141 +2,168 @@
 {% extends 'base.html' %}
 
 {% block title %}BusTrack Rwanda | Real-Time Bus Tracking{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">{% endblock %}
 
 {% block content %}
-
-<!-- Hero Section -->
-<section class="py-5 mb-5">
-    <div class="row align-items-center g-4">
-
-        <div class="col-lg-7">
-            <span class="badge bg-primary-subtle text-primary mb-3 px-3 py-2">
-                SMART PUBLIC TRANSPORT
-            </span>
-
-            <h1 class="display-4 fw-bold mb-3">
-                Know Where Your Bus Is.
-                <span class="text-primary">Know When It Arrives.</span>
-            </h1>
-
-            <p class="lead text-muted mb-4">
-                Stop guessing and waiting without information.
-                Track approaching buses, explore routes and get
-                estimated arrival information.
-            </p>
-
-            <a href="/tracking/live/" class="btn btn-primary btn-lg me-2 mb-2">
-                <i class="bi bi-geo-alt"></i>
-                Track a Bus
-            </a>
-
-            <a href="/routes/" class="btn btn-outline-primary btn-lg mb-2">
-                Explore Routes
-            </a>
-
-        </div>
-
-        <div class="col-lg-5">
-            <div class="bg-primary text-white rounded-4 p-5 text-center shadow">
-                <i class="bi bi-bus-front display-1"></i>
-                <h3 class="fw-bold mt-3">Smarter Bus Travel</h3>
-                <p class="mb-0">
-                    Better information for every journey.
-                </p>
-            </div>
-        </div>
-
-    </div>
-</section>
-
-<!-- Features -->
-<section class="mb-5">
-
-    <div class="text-center mb-4">
-        <h2 class="fw-bold">Everything You Need for Your Journey</h2>
-        <p class="text-muted">
-            Make public transport journeys easier and more predictable.
-        </p>
-    </div>
-
-    <div class="row g-4">
-
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body p-4">
-                    <i class="bi bi-geo-alt text-primary fs-1"></i>
-                    <h5 class="fw-bold mt-3">Live Bus Locations</h5>
-                    <p class="text-muted">
-                        See the latest available location of buses
-                        operating on selected routes.
-                    </p>
-                    <a href="/tracking/live/"
-                       class="text-primary text-decoration-none fw-semibold">
-                        Track buses →
+<section class="hero-section">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+                <span class="eyebrow"><i class="bi bi-stars me-2"></i>Smart public transport</span>
+                <h1>Know where your bus is.<br><span>Know when it arrives.</span></h1>
+                <p class="hero-lead">Plan your journey with clear bus locations, route information and estimated arrival updates across Kigali.</p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{% url 'live_tracking' %}" class="btn btn-primary btn-lg hero-btn">
+                        <i class="bi bi-geo-alt-fill me-2"></i>Track a Bus
+                    </a>
+                    <a href="{% url 'journey_planner' %}" class="btn btn-outline-light btn-lg hero-btn">
+                        <i class="bi bi-sign-turn-right me-2"></i>Plan Journey
                     </a>
                 </div>
             </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body p-4">
-                    <i class="bi bi-clock-history text-success fs-1"></i>
-                    <h5 class="fw-bold mt-3">Arrival Estimates</h5>
-                    <p class="text-muted">
-                        Get estimated arrival information and plan
-                        when to reach your bus stop.
-                    </p>
-                    <a href="/tracking/live/"
-                       class="text-primary text-decoration-none fw-semibold">
-                        Check tracking →
-                    </a>
+            <div class="col-lg-5">
+                <div class="hero-map-card actual-home-map">
+                    <div class="map-status"><span></span> Kigali map</div>
+                    <div id="home-map-preview" aria-label="Map of Kigali bus stops and active buses"></div>
+                    <div class="map-caption">
+                        <strong>Kigali public transport</strong>
+                        <span id="home-map-data-status">Loading verified route and stop data...</span>
+                        <span id="home-map-live-status">Waiting for active bus GPS.</span>
+                    </div>
                 </div>
             </div>
         </div>
+    </div>
+</section>
 
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body p-4">
-                    <i class="bi bi-signpost-2 text-warning fs-1"></i>
-                    <h5 class="fw-bold mt-3">Routes and Bus Stops</h5>
-                    <p class="text-muted">
-                        Explore available routes and find bus stops
-                        along your journey.
-                    </p>
-                    <a href="/routes/"
-                       class="text-primary text-decoration-none fw-semibold">
-                        Explore routes →
-                    </a>
+<section class="feature-section section-space">
+    <div class="container">
+        <div class="section-heading text-center">
+            <span class="section-kicker">Built for your journey</span>
+            <h2>Travel with more confidence</h2>
+            <p>BusTrack Rwanda brings essential public transport information into one simple experience.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <article class="feature-card">
+                    <div class="feature-icon text-primary"><i class="bi bi-geo-alt-fill"></i></div>
+                    <h3>Live bus locations</h3>
+                    <p>Follow authorized bus movements and see the latest available GPS update.</p>
+                    <a href="{% url 'live_tracking' %}">Open live map <i class="bi bi-arrow-right"></i></a>
+                </article>
+            </div>
+            <div class="col-md-4">
+                <article class="feature-card">
+                    <div class="feature-icon text-success"><i class="bi bi-clock-history"></i></div>
+                    <h3>Arrival estimates</h3>
+                    <p>Understand when a bus may reach a stop. Estimates are clearly marked, not guaranteed.</p>
+                    <a href="{% url 'journey_planner' %}">Check arrivals <i class="bi bi-arrow-right"></i></a>
+                </article>
+            </div>
+            <div class="col-md-4">
+                <article class="feature-card">
+                    <div class="feature-icon text-warning"><i class="bi bi-signpost-2-fill"></i></div>
+                    <h3>Routes and stops</h3>
+                    <p>Browse routes, origins, destinations and bus stops before starting your trip.</p>
+                    <a href="{% url 'route_list' %}">Explore routes <i class="bi bi-arrow-right"></i></a>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>
+<section class="home-journey-cta">
+    <div class="container">
+        <div class="journey-cta-panel">
+            <div>
+                <span class="section-kicker">Start with your location</span>
+                <h2>Find a bus route toward your destination</h2>
+                <p>Share your location, choose a stop, and see matching routes and any available live bus estimates.</p>
+            </div>
+            <a href="{% url 'journey_planner' %}" class="btn btn-light btn-lg">Plan my journey <i class="bi bi-arrow-right ms-2"></i></a>
+        </div>
+    </div>
+</section>
+
+<section id="about" class="about-section section-space">
+    <div class="container">
+        <div class="about-panel">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-8">
+                    <span class="section-kicker">About BusTrack Rwanda</span>
+                    <h2>Better transport information for every commuter</h2>
+                    <p>BusTrack Rwanda connects commuters with transport operators and drivers through timely, accessible journey information.</p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    {% if request.user.is_authenticated %}
+                        <a href="{% url 'about' %}" class="btn btn-outline-primary btn-lg me-2">How it works</a>
+                        <a href="{% url 'commuter_home' %}" class="btn btn-primary btn-lg">Open my dashboard</a>
+                    {% else %}
+                        <a href="{% url 'about' %}" class="btn btn-outline-primary btn-lg me-2">How it works</a>
+                        <a href="{% url 'register' %}" class="btn btn-primary btn-lg">Create account</a>
+                    {% endif %}
                 </div>
             </div>
         </div>
-
     </div>
 </section>
-
-<!-- About -->
-<section id="about" class="bg-light rounded-4 p-4 p-md-5 mb-5">
-    <div class="row align-items-center g-4">
-
-        <div class="col-lg-8">
-            <h2 class="fw-bold">About BusTrack Rwanda</h2>
-
-            <p class="text-muted mb-0">
-                BusTrack Rwanda is a public transport tracking platform
-                designed to improve access to bus location and arrival
-                information. It connects transport operators with
-                commuters through real-time tracking technology.
-            </p>
-        </div>
-
-        <div class="col-lg-4 text-lg-end">
-            <a href="/login/" class="btn btn-primary">
-                Access Your Account
-            </a>
-        </div>
-
-    </div>
-</section>
-
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+if (typeof L !== 'undefined') {
+    const homeMap = L.map('home-map-preview', {scrollWheelZoom: false}).setView([-1.9441, 30.0619], 12);
+    window.busTrackAddMapTiles(homeMap);
+    const routeLayer = L.layerGroup().addTo(homeMap);
+    const busLayer = L.layerGroup().addTo(homeMap);
+    const mapDataStatus = document.getElementById('home-map-data-status');
+    const liveStatus = document.getElementById('home-map-live-status');
+    fetch('{% url "route_map_data" %}')
+        .then(response => {
+            if (!response.ok) throw new Error(`Route data request failed (${response.status})`);
+            return response.json();
+        })
+        .then(data => {
+            data.stops.forEach(stop => {
+                const marker = L.circleMarker([stop.latitude, stop.longitude], {radius: 5, color: '#155eef', fillOpacity: 0.9}).addTo(routeLayer);
+                const title = document.createElement('strong');
+                title.textContent = stop.name;
+                marker.bindPopup(title);
+            });
+            data.routes.forEach(route => {
+                const points = route.stops.map(stop => [stop.latitude, stop.longitude]);
+                if (points.length > 1) L.polyline(points, {color: '#155eef', weight: 4, opacity: 0.8}).addTo(routeLayer);
+            });
+            mapDataStatus.textContent = data.stops.length || data.routes.length
+                ? `${data.stops.length} verified stops · ${data.routes.length} routes`
+                : 'No verified route or stop data is available yet.';
+        })
+        .catch(error => {
+            mapDataStatus.textContent = 'Verified route and stop data could not be loaded.';
+            console.error('Unable to load Kigali route map data:', error);
+        });
+    async function updateHomeBuses() {
+        try {
+            const response = await fetch('{% url "tracking_data" %}');
+            if (!response.ok) throw new Error(`Live bus request failed (${response.status})`);
+            const data = await response.json();
+            busLayer.clearLayers();
+            const currentTrips = data.trips.filter(trip =>
+                trip.status === 'Current' && trip.latitude !== null && trip.longitude !== null
+            );
+            currentTrips.forEach(trip => {
+                const marker = L.marker([trip.latitude, trip.longitude]).addTo(busLayer);
+                const label = document.createElement('strong');
+                label.textContent = `${trip.bus} · Route ${trip.route}`;
+                marker.bindPopup(label);
+            });
+            liveStatus.textContent = currentTrips.length
+                ? `${currentTrips.length} bus${currentTrips.length === 1 ? '' : 'es'} sharing current GPS`
+                : 'No active buses are sharing current GPS.';
+        } catch (error) {
+            liveStatus.textContent = 'Live bus positions could not be loaded.';
+            console.error('Unable to refresh live bus positions:', error);
+        }
+    }
+    updateHomeBuses();
+    setInterval(updateHomeBuses, 30000);
+}
+</script>
 {% endblock %}

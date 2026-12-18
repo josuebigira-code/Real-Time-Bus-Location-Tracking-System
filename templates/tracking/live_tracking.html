@@ -2,67 +2,164 @@
 {% extends 'base.html' %}
 
 {% block title %}Live Tracking | BusTrack Rwanda{% endblock %}
-
 {% block content %}
-
-<div class="mb-4">
-    <h2 class="fw-bold">Live Bus Tracking</h2>
-    <p class="text-muted">Monitor bus journeys and their latest recorded locations.</p>
-</div>
-
-<div class="row g-4">
-
-    <div class="col-lg-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white">
-                <h5 class="fw-bold mb-0">
-                    <i class="bi bi-map text-primary"></i> Bus Location Map
-                </h5>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<div class="container py-4">
+    <div class="mb-4">
+        <h2 class="fw-bold">Live Bus Tracking</h2>
+        <p class="text-muted">See recorded routes and stops, plus bus positions from authorized active trips.</p>
+        <div class="alert alert-warning small" role="status">
+            Live positions are shown only after an authorized driver submits GPS data. No synthetic or simulated positions are generated.
+        </div>
+        <a href="{% url 'journey_planner' %}" class="btn btn-primary btn-sm"><i class="bi bi-sign-turn-right me-1"></i>Plan a journey & check arrivals</a>
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card content-card border-0">
+                <div class="card-header bg-white fw-bold"><i class="bi bi-map text-primary me-2"></i>Bus Location Map</div>
+                <div class="card-body p-0">
+                    <div id="tracking-map-status" class="alert alert-warning rounded-0 border-0 mb-0 d-none" role="status">
+                        The Kigali map tiles could not load. Check your internet connection or access to OpenStreetMap.
+                    </div>
+                    <div id="tracking-map" style="height:460px;background:#e9eef5;"></div>
+                </div>
             </div>
-
-            <div class="card-body">
-                <div class="bg-light rounded d-flex flex-column justify-content-center align-items-center text-center p-5"
-                     style="min-height: 400px;">
-                    <i class="bi bi-geo-alt text-primary display-1"></i>
-                    <h5 class="mt-3">Tracking Map</h5>
-                    <p class="text-muted">
-                        The interactive map will display bus locations
-                        when GPS tracking is connected.
-                    </p>
+        </div>
+        <div class="col-lg-4">
+            <div class="card content-card border-0">
+                <div class="card-header bg-white fw-bold">Active Trips</div>
+                <div class="card-body" id="active-trip-list">
+                    {% for trip in active_trips %}
+                        <div class="border-bottom pb-3 mb-3">
+                            <h6 class="fw-bold">{{ trip.route }}</h6>
+                            <p class="mb-1 text-muted">Bus: {{ trip.bus.registration_number }}</p>
+                            <p class="mb-1 text-muted">Driver: {{ trip.driver }}</p>
+                            <span class="badge bg-success">In Progress</span>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted text-center py-4">There are currently no active trips.</p>
+                    {% endfor %}
                 </div>
             </div>
         </div>
     </div>
-
-    <div class="col-lg-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white">
-                <h5 class="fw-bold mb-0">Active Trips</h5>
-            </div>
-
-            <div class="card-body">
-                {% for trip in active_trips %}
-                <div class="border-bottom pb-3 mb-3">
-                    <h6 class="fw-bold">
-                        {{ trip.route }}
-                    </h6>
-                    <p class="mb-1 text-muted">
-                        Bus: {{ trip.bus.registration_number }}
-                    </p>
-                    <p class="mb-1 text-muted">
-                        Driver: {{ trip.driver }}
-                    </p>
-                    <span class="badge bg-success">{{ trip.status }}</span>
-                </div>
-                {% empty %}
-                <p class="text-muted text-center py-4">
-                    There are currently no active trips.
-                </p>
-                {% endfor %}
-            </div>
-        </div>
-    </div>
-
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+if (typeof L === 'undefined') {
+    document.getElementById('tracking-map-status').textContent = 'The map library could not load. Check access to the Leaflet CDN.';
+    document.getElementById('tracking-map-status').classList.remove('d-none');
+} else {
+const map = L.map('tracking-map').setView([-1.9441, 30.0619], 12);
+window.busTrackAddMapTiles(map);
+let markers = [];
+const routeColors = ['#155eef', '#08916f', '#db6b12', '#7b4bd1'];
+fetch('{% url "route_map_data" %}')
+    .then(response => response.json())
+    .then(data => {
+        data.stops.forEach(stop => {
+            const marker = L.circleMarker([stop.latitude, stop.longitude], {radius: 5, color: '#155eef', fillOpacity: 0.9}).addTo(map);
+            const label = document.createElement('strong');
+            label.textContent = stop.name;
+            marker.bindPopup(label);
+        });
+        data.routes.forEach((route, index) => {
+            const points = route.geometry.length
+                ? route.geometry
+                : route.stops.map(stop => [stop.latitude, stop.longitude]);
+            if (points.length > 1) {
+                L.polyline(points, {
+                    color: routeColors[index % routeColors.length],
+                    weight: 4,
+                    opacity: route.source_is_validated ? 0.82 : 0.48,
+                    dashArray: route.source_is_validated ? null : '7 6'
+                }).addTo(map);
+            }
+        });
+        if (data.stops.length) map.fitBounds(L.latLngBounds(data.stops.map(stop => [stop.latitude, stop.longitude])).pad(0.15));
+    });
+async function refreshTracking() {
+    let data;
+    try {
+        const response = await fetch('{% url "tracking_data" %}', {headers: {'Accept': 'application/json'}});
+        if (!response.ok) throw new Error('Tracking data request failed');
+        data = await response.json();
+    } catch (error) {
+        return;
+    }
+    markers.forEach(marker => map.removeLayer(marker));
+    markers = [];
+    const list = document.getElementById('active-trip-list');
+    list.replaceChildren();
+    data.trips.forEach(trip => {
+        if (trip.latitude !== null && trip.longitude !== null) {
+            const marker = L.marker([trip.latitude, trip.longitude]).addTo(map);
+            const popup = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = trip.bus;
+            popup.appendChild(title);
+            const info = document.createElement('div');
+            info.textContent = `Route ${trip.route} · ${trip.status} · ${trip.speed_kmh === null ? 'Speed unavailable' : `${trip.speed_kmh} km/h`}`;
+            popup.appendChild(info);
+            marker.bindPopup(popup);
+            markers.push(marker);
+        }
+        trip.stops.forEach(stop => {
+            const stopMarker = L.circleMarker([stop.latitude, stop.longitude], {radius:5, color:'#155eef'}).addTo(map);
+            const popup = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = stop.name;
+            popup.appendChild(title);
+            const info = document.createElement('div');
+            info.textContent = stop.distance_meters === null ? 'Distance unavailable' : `${(stop.distance_meters / 1000).toFixed(1)} km · about ${stop.estimated_minutes} min`;
+            popup.appendChild(info);
+            stopMarker.bindPopup(popup);
+            markers.push(stopMarker);
+        });
+        const item = document.createElement('div');
+        item.className = 'border-bottom pb-3 mb-3';
+        const busName = document.createElement('h6');
+        busName.className = 'fw-bold';
+        busName.textContent = trip.bus;
+        item.appendChild(busName);
+        const route = document.createElement('p');
+        route.className = 'mb-1 text-muted';
+        route.textContent = `Route: ${trip.route}`;
+        item.appendChild(route);
+        const badge = document.createElement('span');
+        badge.className = `badge ${trip.status === 'Current' ? 'bg-success' : 'bg-secondary'}`;
+        badge.textContent = trip.status === 'Current' ? 'GPS Current' : trip.status;
+        item.appendChild(badge);
+        if (trip.recorded_at) {
+            const update = document.createElement('p');
+            update.className = 'small text-muted mt-2 mb-0';
+            update.textContent = `Last GPS update: ${new Date(trip.recorded_at).toLocaleString()}`;
+            item.appendChild(update);
+        }
+        list.appendChild(item);
+    });
+    if (!data.trips.length) {
+        const empty = document.createElement('p');
+        empty.className = 'text-muted text-center py-4';
+        empty.textContent = 'No active trips are publishing GPS locations right now.';
+        list.appendChild(empty);
+    }
+}
+refreshTracking();
+setInterval(refreshTracking, 15000);
 
+if ('WebSocket' in window) {
+    const socketProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const trackingSocket = new WebSocket(`${socketProtocol}//${window.location.host}/ws/tracking/`);
+    trackingSocket.addEventListener('message', event => {
+        try {
+            const update = JSON.parse(event.data);
+            if (update.type === 'bus.location') refreshTracking();
+        } catch (error) {
+            console.warn('Ignoring malformed tracking WebSocket update.', error);
+        }
+    });
+}
+}
+</script>
 {% endblock %}

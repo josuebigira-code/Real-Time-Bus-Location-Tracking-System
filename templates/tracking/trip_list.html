@@ -5,18 +5,19 @@
 
 {% block content %}
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container py-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h2 class="fw-bold">Trip Management</h2>
         <p class="text-muted">View and monitor bus journeys.</p>
     </div>
 
-    <a href="#" class="btn btn-primary">
+    <a href="{% url 'trip_create' %}" class="btn btn-primary">
         <i class="bi bi-plus-circle"></i> Create Trip
     </a>
 </div>
 
-<div class="card shadow-sm border-0">
+<div class="card content-card border-0">
     <div class="card-header bg-white">
         <h5 class="fw-bold mb-0">All Trips</h5>
     </div>
@@ -31,6 +32,7 @@
                         <th>Driver</th>
                         <th>Route</th>
                         <th>Status</th>
+                        <th>Scheduled For</th>
                         <th>Start Time</th>
                         <th>End Time</th>
                     </tr>
@@ -45,7 +47,7 @@
                         <td>{{ trip.route }}</td>
 
                         <td>
-                            {% if trip.status == 'ACTIVE' %}
+                            {% if trip.status == 'IN_PROGRESS' %}
                                 <span class="badge bg-success">Active</span>
                             {% elif trip.status == 'COMPLETED' %}
                                 <span class="badge bg-primary">Completed</span>
@@ -54,6 +56,7 @@
                             {% endif %}
                         </td>
 
+                        <td>{{ trip.scheduled_for|date:"d M Y, H:i"|default:"-" }}</td>
                         <td>{{ trip.started_at|date:"d M Y, H:i" }}</td>
                         <td>
                             {{ trip.ended_at|date:"d M Y, H:i"|default:"-" }}
@@ -62,7 +65,7 @@
 
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
+                        <td colspan="8" class="text-center text-muted py-4">
                             No trips have been recorded yet.
                         </td>
                     </tr>
@@ -72,5 +75,5 @@
         </div>
     </div>
 </div>
-
+</div>
 {% endblock %}

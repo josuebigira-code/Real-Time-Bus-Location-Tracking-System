@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Stops for {{ route.route_code }} | BusTrack Rwanda{% endblock %}
+{% block content %}
+<div class="container py-5">
+    <header class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+            <span class="section-kicker">Route stop sequence</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">{{ route.route_code }} · {{ route.name }}</h1>
+            <p class="text-muted mb-0">{{ route.origin }} to {{ route.destination }}</p>
+        </div>
+        <a href="{% url 'route_list' %}" class="btn btn-outline-primary">Back to routes</a>
+    </header>
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card content-card border-0">
+                <div class="card-header bg-white fw-bold">Ordered stops</div>
+                <div class="list-group list-group-flush">
+                    {% for item in route_stops %}
+                        <div class="list-group-item d-flex align-items-center gap-3 py-3">
+                            <span class="route-code">{{ item.stop_order }}</span>
+                            <div class="flex-grow-1">
+                                <strong>{{ item.bus_stop.name }}</strong>
+                                <div class="small text-muted">{{ item.get_direction_display }} · {{ item.bus_stop.address|default:"Kigali" }} · {{ item.bus_stop.latitude }}, {{ item.bus_stop.longitude }}</div>
+                            </div>
+                            <form method="post" action="{% url 'route_stop_delete' route.pk item.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger" data-confirm="Remove this stop from the route?">Remove</button>
+                            </form>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted p-4 mb-0">No stops are assigned to this route yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card content-card border-0">
+                <div class="card-header bg-white fw-bold">Add a stop</div>
+                <div class="card-body p-4">
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        {% for field in form %}
+                            <div class="mb-3">
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                            </div>
+                        {% endfor %}
+                        <button class="btn btn-primary" type="submit">Add stop to route</button>
+                    </form>
+                    <p class="small text-muted mt-3 mb-0">Enter the actual sequence along this route. Map lines are drawn from these stop coordinates.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

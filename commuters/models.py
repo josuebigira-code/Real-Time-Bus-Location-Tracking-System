@@ -24,6 +24,13 @@ class Commuter(models.Model):
         blank=True
     )
 
+    favourite_routes = models.ManyToManyField(
+        'routes.Route',
+        through='FavouriteRoute',
+        related_name='saved_by_commuters',
+        blank=True,
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -57,3 +64,31 @@ class SavedStop(models.Model):
 
     def __str__(self):
         return f"{self.commuter} - {self.bus_stop}"
+
+
+class FavouriteRoute(models.Model):
+
+    commuter = models.ForeignKey(
+        Commuter,
+        on_delete=models.CASCADE,
+        related_name='saved_favourite_routes',
+    )
+
+    route = models.ForeignKey(
+        'routes.Route',
+        on_delete=models.CASCADE,
+        related_name='commuter_favourites',
+    )
+
+    saved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['commuter', 'route'],
+                name='unique_favourite_route_per_commuter',
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.commuter} - {self.route}"

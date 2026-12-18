@@ -1,67 +1,122 @@
-
 {% extends 'base.html' %}
-
-{% block title %}Routes | BusTrack Rwanda{% endblock %}
-
+{% load static %}
+{% block title %}Kigali Routes & Stops | BusTrack Rwanda{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">{% endblock %}
 {% block content %}
+<div class="container py-5">
+    <header class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+            <span class="section-kicker">Kigali public transport</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">Routes, stops & bus parks</h1>
+            <p class="text-muted mb-0">Operator-sourced Kigali routes and stops. A source route is not a confirmation of a live bus or timetable.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'journey_planner' %}" class="btn btn-primary"><i class="bi bi-sign-turn-right me-1"></i>Plan a journey</a>
+            {% if can_manage %}<a href="{% url 'route_create' %}" class="btn btn-outline-primary">Add route</a>{% endif %}
+        </div>
+    </header>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h2 class="fw-bold">Route Management</h2>
-        <p class="text-muted">Manage public transport routes.</p>
-    </div>
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card content-card border-0 overflow-hidden">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <strong><i class="bi bi-map text-primary me-2"></i>Kigali route map</strong>
+                    <span class="small text-muted">OpenStreetMap</span>
+                </div>
+                <div id="route-map" class="transit-map"></div>
+            </div>
+            <p class="small text-muted mt-2">Where supplied, lines use the route geometry published by Ecofleet. Some catalog routes are marked unvalidated; route maps and distances do not confirm current service or schedules.</p>
+        </div>
 
-    <a href="#" class="btn btn-primary">
-        <i class="bi bi-plus-circle"></i> Add Route
-    </a>
-</div>
-
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-white">
-        <h5 class="fw-bold mb-0">Registered Routes</h5>
-    </div>
-
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th>#</th>
-                        <th>Route Name</th>
-                        <th>Start Point</th>
-                        <th>End Point</th>
-                        <th>Transport Operator</th>
-                        <th>Stops</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for route in routes %}
-                    <tr>
-                        <td>{{ forloop.counter }}</td>
-                        <td>{{ route.name }}</td>
-                        <td>{{ route.start_point }}</td>
-                        <td>{{ route.end_point }}</td>
-                        <td>{{ route.operator }}</td>
-                        <td>{{ route.bus_stops.count }}</td>
-                        <td>
-                            <a href="#" class="btn btn-sm btn-outline-primary">View</a>
-                            <a href="#" class="btn btn-sm btn-outline-warning">Edit</a>
-                        </td>
-                    </tr>
-
-                    {% empty %}
-                    <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
-                            No routes have been registered yet.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="col-lg-5">
+            <form method="get" class="search-panel d-flex gap-2 mb-3">
+                <label class="visually-hidden" for="route-search">Search routes</label>
+                <input id="route-search" class="form-control" type="search" name="q" value="{{ search }}" placeholder="Search route, area or code">
+                <button class="btn btn-primary" type="submit" aria-label="Search routes"><i class="bi bi-search"></i></button>
+            </form>
+            <div class="route-results">
+                {% for route in routes %}
+                    <article class="route-card mb-3">
+                        <div class="d-flex justify-content-between gap-2">
+                            <div>
+                                <span class="route-code">{{ route.route_code }}</span>
+                                <h2 class="h5 fw-bold mt-2">{{ route.name }}</h2>
+                            </div>
+                            <span class="route-icon"><i class="bi bi-signpost-2"></i></span>
+                        </div>
+                        <p class="text-muted mb-2">{{ route.origin }} <i class="bi bi-arrow-right mx-1"></i>{{ route.destination }}</p>
+                        {% if route.reported_distance_km %}<p class="small mb-2">{{ route.reported_distance_km }} km reported by source</p>{% endif %}
+                        {% if route.source_identifier %}
+                            <p class="small mb-2">
+                                {% if route.source_is_validated %}<span class="badge text-bg-success">Source marked validated</span>{% else %}<span class="badge text-bg-warning">Source not validated</span>{% endif %}
+                                <a href="{{ route.source_url }}" target="_blank" rel="noopener noreferrer">Ecofleet source</a>
+                            </p>
+                        {% endif %}
+                        <div class="small text-muted mb-3"><i class="bi bi-geo-alt me-1"></i>{{ route.route_stops.count }} recorded stops · {{ route.operator.name }}</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'journey_planner' %}">Plan with this network</a>
+                            {% if can_manage %}
+                                <a class="btn btn-sm btn-outline-primary" href="{% url 'route_stops' route.pk %}">Manage stops</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'route_edit' route.pk %}">Edit</a>
+                                <a class="btn btn-sm btn-outline-danger" href="{% url 'route_delete' route.pk %}">Delete</a>
+                            {% endif %}
+                        </div>
+                    </article>
+                {% empty %}
+                    <div class="empty-state">
+                        <i class="bi bi-signpost-split"></i>
+                        <h2 class="h5 fw-bold">No route records are published yet</h2>
+                        <p class="mb-0">No operator route records are currently imported. Import data from the public Ecofleet catalog or a verified GTFS feed. Do not treat imported route listings as live bus positions or published schedules.</p>
+                    </div>
+                {% endfor %}
+            </div>
+            {% if routes.has_other_pages %}
+                <nav aria-label="Route pages" class="d-flex justify-content-between mt-3">
+                    {% if routes.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?q={{ search }}&page={{ routes.previous_page_number }}">Previous</a>{% else %}<span></span>{% endif %}
+                    <span class="small text-muted">Page {{ routes.number }} of {{ routes.paginator.num_pages }}</span>
+                    {% if routes.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?q={{ search }}&page={{ routes.next_page_number }}">Next</a>{% endif %}
+                </nav>
+            {% endif %}
         </div>
     </div>
 </div>
-
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+if (typeof L !== 'undefined') {
+    const map = L.map('route-map').setView([-1.9441, 30.0619], 12);
+    window.busTrackAddMapTiles(map);
+    const colors = ['#155eef', '#08916f', '#db6b12', '#7b4bd1', '#d03a67'];
+    fetch('{% url "route_map_data" %}')
+        .then(response => response.json())
+        .then(data => {
+            data.stops.forEach(stop => {
+                const marker = L.circleMarker([stop.latitude, stop.longitude], {radius: 6, color: '#155eef', fillOpacity: 0.9}).addTo(map);
+                const label = document.createElement('strong');
+                label.textContent = stop.name;
+                marker.bindPopup(label);
+            });
+            data.routes.forEach((route, index) => {
+                const points = route.geometry.length
+                    ? route.geometry
+                    : route.stops.map(stop => [stop.latitude, stop.longitude]);
+                if (points.length > 1) {
+                    L.polyline(points, {
+                        color: colors[index % colors.length],
+                        weight: 4,
+                        opacity: route.source_is_validated ? 0.82 : 0.48,
+                        dashArray: route.source_is_validated ? null : '7 6'
+                    }).addTo(map);
+                }
+            });
+            const allPoints = data.routes.flatMap(route => route.geometry.length
+                ? route.geometry
+                : route.stops.map(stop => [stop.latitude, stop.longitude]));
+            if (allPoints.length) {
+                map.fitBounds(L.latLngBounds(allPoints).pad(0.08));
+            } else if (data.stops.length) {
+                map.fitBounds(L.latLngBounds(data.stops.map(stop => [stop.latitude, stop.longitude])).pad(0.15));
+            }
+        });
+}
+</script>
 {% endblock %}

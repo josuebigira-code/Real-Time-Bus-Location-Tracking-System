@@ -1,0 +1,604 @@
+{% extends 'base.html' %}
+{% block title %}Plan a Journey | BusTrack Rwanda{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">{% endblock %}
+{% block content %}
+<div class="container py-5">
+    <header class="page-heading mb-4">
+        <span class="section-kicker">Kigali-area journey planner</span>
+        <h1 class="h2 fw-bold mt-2 mb-1">Where are you going?</h1>
+        <p class="text-muted mb-0">Search a Kigali-area neighborhood, landmark, street, or published bus stop, use your location, or click the map.</p>
+    </header>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <section class="card content-card border-0">
+                <div class="card-body p-4">
+                    <form id="journey-form">
+                        {% csrf_token %}
+                        <div class="mb-4">
+                            <label class="form-label fw-bold" for="origin-query">Starting area or bus stop</label>
+                            <div class="input-group">
+                                <input class="form-control" id="origin-query" autocomplete="off" placeholder="e.g. Nyabugogo, Remera, or a street">
+                                <button class="btn btn-outline-primary" type="button" data-place-search="origin">Search</button>
+                            </div>
+                            <div id="origin-search-results" class="list-group mt-2" role="listbox"></div>
+                            <label class="form-label small mt-3" for="origin-stop">Or choose a recorded bus station</label>
+                            <select class="form-select" id="origin-stop">
+                                <option value="">Choose a bus station</option>
+                                {% for stop in stops %}
+                                    <option value="{{ stop.latitude }},{{ stop.longitude }}" data-label="{{ stop.name }}">{{ stop.name }}{% if stop.address %} — {{ stop.address }}{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="use-location">
+                                <i class="bi bi-crosshair me-1"></i>Use my current location
+                            </button>
+                            <p id="location-status" class="small text-muted mt-2 mb-0">Choose an area, station, or current location.</p>
+                        </div>
+                        <div class="d-flex justify-content-end mb-3">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="swap-locations">
+                                <i class="bi bi-arrow-down-up me-1" aria-hidden="true"></i>Swap start and destination
+                            </button>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="destination-query">Destination in the transit area</label>
+                            <div class="input-group">
+                                <input class="form-control" id="destination-query" autocomplete="off" placeholder="Search a Kigali-area destination">
+                                <button class="btn btn-outline-primary" type="button" data-place-search="destination">Search</button>
+                            </div>
+                            <div id="destination-search-results" class="list-group mt-2" role="listbox"></div>
+                            <label class="form-label small mt-3" for="destination-stop">Or choose a recorded bus station</label>
+                            <select class="form-select" id="destination-stop">
+                                <option value="">Choose a bus station</option>
+                                {% for stop in stops %}
+                                    <option value="{{ stop.id }}" data-lat="{{ stop.latitude }}" data-lon="{{ stop.longitude }}" data-label="{{ stop.name }}">{{ stop.name }}{% if stop.address %} — {{ stop.address }}{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small" for="map-pick-target">Click the map to set</label>
+                            <select class="form-select form-select-sm" id="map-pick-target">
+                                <option value="destination">Destination</option>
+                                <option value="origin">Starting point</option>
+                            </select>
+                        </div>
+                        <div class="alert alert-info small py-2">
+                            Place search is provided by OpenStreetMap. A searched place is not automatically a bus stop; route results use published routes and stops in the service area.
+                        </div>
+                        <button class="btn btn-primary w-100" type="submit"><i class="bi bi-search me-2"></i>Find buses and routes</button>
+                    </form>
+                    <p class="small text-muted mt-3 mb-0">Walking distances are approximate. Bus arrivals require current driver GPS; scheduled trip times and passenger places depend on operator and driver updates.</p>
+                </div>
+            </section>
+            <div id="journey-results" class="mt-4" aria-live="polite">
+                <div class="empty-state compact-empty">
+                    <i class="bi bi-sign-turn-right"></i>
+                    <p class="mb-0">Your route options will appear here.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card content-card border-0 overflow-hidden">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <strong><i class="bi bi-map text-primary me-2"></i>Kigali &amp; corridor map</strong>
+                    <div class="d-flex align-items-center gap-3">
+                        <button class="btn btn-sm btn-outline-secondary" id="center-kigali" type="button">Center on Kigali</button>
+                        <a href="{% url 'stop_list' %}" class="small">Browse stops</a>
+                    </div>
+                </div>
+                <div id="journey-map" class="transit-map transit-map-large"></div>
+            </div>
+            <div class="alert alert-light border small mt-3 mb-0" id="commuter-weather" role="status">
+                Checking current Kigali weather…
+            </div>
+            <div class="d-flex flex-wrap gap-3 small text-muted mt-2">
+                <span><i class="bi bi-circle-fill text-primary me-1"></i>Recorded bus stop</span>
+                <span><i class="bi bi-geo-alt-fill text-danger me-1"></i>Selected location</span>
+                <span><i class="bi bi-bus-front-fill text-success me-1"></i>Bus with GPS</span>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+if (typeof L !== 'undefined') {
+    const map = L.map('journey-map').setView([-1.9441, 30.0619], 12);
+    window.busTrackAddMapTiles(map);
+    const stopLayer = L.layerGroup().addTo(map);
+    const networkLayer = L.layerGroup().addTo(map);
+    const journeyLayer = L.layerGroup().addTo(map);
+    const routeColors = ['#155eef', '#08916f', '#db6b12', '#7b4bd1', '#d03a67'];
+    let originLocation = null;
+    let destinationLocation = null;
+    let originMarker = null;
+    let destinationMarker = null;
+    const resultPanel = document.getElementById('journey-results');
+    const locationStatus = document.getElementById('location-status');
+    const originInput = document.getElementById('origin-query');
+    const destinationInput = document.getElementById('destination-query');
+    const isAuthenticated = {{ request.user.is_authenticated|yesno:"true,false" }};
+    let knownStops = [];
+    const weatherPanel = document.getElementById('commuter-weather');
+
+    function distanceMeters(first, second) {
+        const toRadians = value => value * Math.PI / 180;
+        const lat1 = toRadians(first.latitude);
+        const lat2 = toRadians(second.latitude);
+        const latitudeDelta = lat2 - lat1;
+        const longitudeDelta = toRadians(second.longitude - first.longitude);
+        const haversine = Math.sin(latitudeDelta / 2) ** 2 +
+            Math.cos(lat1) * Math.cos(lat2) * Math.sin(longitudeDelta / 2) ** 2;
+        return 6371000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+    }
+
+    function describeWeather(data) {
+        if (!data.available) {
+            window.BusTrackI18n.setText(weatherPanel, data.message);
+            return;
+        }
+        const conditions = {
+            0: 'clear',
+            1: 'mostly clear',
+            2: 'partly cloudy',
+            3: 'overcast',
+            45: 'foggy',
+            48: 'foggy',
+            51: 'light drizzle',
+            53: 'drizzle',
+            55: 'heavy drizzle',
+            61: 'light rain',
+            63: 'rain',
+            65: 'heavy rain',
+            80: 'rain showers',
+            81: 'rain showers',
+            82: 'heavy rain showers',
+            95: 'thunderstorms',
+            96: 'thunderstorms'
+        };
+        const condition = window.t(conditions[data.weather_code] || 'variable conditions');
+        const advice = data.precipitation_mm > 0 || data.weather_code >= 51
+            ? window.t('Rain may affect travel; allow extra time.')
+            : window.t('Check local conditions before travelling.');
+        window.BusTrackI18n.setText(
+            weatherPanel,
+            'Kigali weather: {temperature}°C, {condition}; precipitation {precipitation} mm. {advice} Source: Open-Meteo.',
+            {
+                temperature: data.temperature_c,
+                condition,
+                precipitation: data.precipitation_mm,
+                advice
+            }
+        );
+    }
+
+    fetch('{% url "commuter_context" %}')
+        .then(response => {
+            if (!response.ok) throw new Error(`Weather request failed (${response.status}).`);
+            return response.json();
+        })
+        .then(describeWeather)
+        .catch(() => {
+            window.BusTrackI18n.setText(
+                weatherPanel,
+                'Weather information is unavailable. Check local conditions before travelling.'
+            );
+        });
+
+    function addText(parent, tag, text, className) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        if (className) element.className = className;
+        parent.appendChild(element);
+        return element;
+    }
+
+    function showMessage(message, type) {
+        resultPanel.replaceChildren();
+        const notice = document.createElement('div');
+        notice.className = `alert alert-${type || 'info'}`;
+        notice.textContent = message;
+        resultPanel.appendChild(notice);
+    }
+
+    function updateLocation(role, place, fromSelect) {
+        const location = {
+            latitude: Number(place.latitude),
+            longitude: Number(place.longitude),
+            label: place.label || place.name || 'Selected map point'
+        };
+        const input = role === 'origin' ? originInput : destinationInput;
+        input.value = place.name || location.label;
+        if (role === 'origin') {
+            originLocation = location;
+            if (!fromSelect) document.getElementById('origin-stop').value = '';
+            locationStatus.textContent = `Starting point: ${location.label}`;
+            if (originMarker) map.removeLayer(originMarker);
+            originMarker = L.marker([location.latitude, location.longitude]).bindPopup('Starting point');
+            originMarker.addTo(map);
+        } else {
+            destinationLocation = location;
+            if (!fromSelect) document.getElementById('destination-stop').value = '';
+            if (destinationMarker) map.removeLayer(destinationMarker);
+            destinationMarker = L.marker([location.latitude, location.longitude]).bindPopup('Destination');
+            destinationMarker.addTo(map);
+        }
+        map.setView([location.latitude, location.longitude], 14);
+    }
+
+    async function searchPlaces(role) {
+        const input = role === 'origin' ? originInput : destinationInput;
+        const resultsElement = document.getElementById(`${role}-search-results`);
+        const query = input.value.trim();
+        resultsElement.replaceChildren();
+        if (query.length < 3) {
+            showMessage('Enter at least three characters to search for a place.', 'warning');
+            return;
+        }
+        addText(resultsElement, 'div', 'Searching Kigali place names…', 'list-group-item small text-muted');
+        try {
+            const response = await fetch(`{% url "place_search" %}?q=${encodeURIComponent(query)}`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Place search failed.');
+            resultsElement.replaceChildren();
+            if (!data.results.length) {
+                addText(resultsElement, 'div', 'No matching place was found inside the Kigali search area.', 'list-group-item small text-muted');
+                return;
+            }
+            data.results.forEach(place => {
+                const button = addText(resultsElement, 'button', place.label, 'list-group-item list-group-item-action small text-start');
+                button.type = 'button';
+                button.setAttribute('role', 'option');
+                button.addEventListener('click', () => {
+                    updateLocation(role, place);
+                    resultsElement.replaceChildren();
+                });
+            });
+        } catch (error) {
+            resultsElement.replaceChildren();
+            addText(resultsElement, 'div', error.message, 'list-group-item small text-danger');
+        }
+    }
+
+    document.querySelectorAll('[data-place-search]').forEach(button => {
+        button.addEventListener('click', () => searchPlaces(button.dataset.placeSearch));
+    });
+    [originInput, destinationInput].forEach((input, index) => {
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                searchPlaces(index === 0 ? 'origin' : 'destination');
+            }
+        });
+    });
+
+    fetch('{% url "route_map_data" %}')
+        .then(response => {
+            if (!response.ok) throw new Error(`Stop data request failed (${response.status})`);
+            return response.json();
+        })
+        .then(data => {
+            knownStops = data.stops;
+            data.stops.forEach(stop => {
+                const marker = L.circleMarker([stop.latitude, stop.longitude], {radius: 6, color: '#155eef', fillOpacity: 0.9}).addTo(stopLayer);
+                const label = document.createElement('strong');
+                label.textContent = stop.name;
+                marker.bindPopup(label);
+            });
+            const routePoints = [];
+            data.routes.forEach((route, index) => {
+                const points = route.geometry.length
+                    ? route.geometry
+                    : route.stops.map(stop => [stop.latitude, stop.longitude]);
+                if (points.length < 2) return;
+                const line = L.polyline(points, {
+                    color: routeColors[index % routeColors.length],
+                    weight: 3,
+                    opacity: route.source_is_validated ? 0.55 : 0.32,
+                    dashArray: route.source_is_validated ? null : '6 6'
+                }).addTo(networkLayer);
+                const label = document.createElement('strong');
+                label.textContent = `${route.code} · ${route.direction}`;
+                line.bindPopup(label);
+                routePoints.push(...points);
+            });
+            if (routePoints.length) map.fitBounds(L.latLngBounds(routePoints).pad(0.08));
+            else if (data.stops.length) map.fitBounds(L.latLngBounds(data.stops.map(stop => [stop.latitude, stop.longitude])).pad(0.15));
+        })
+        .catch(error => {
+            showMessage('Bus-stop map data could not be loaded. Please refresh the page.', 'danger');
+            console.error('Unable to load Kigali bus stops:', error);
+        });
+
+    document.getElementById('center-kigali').addEventListener('click', () => {
+        map.setView([-1.9441, 30.0619], 12);
+    });
+
+    document.getElementById('swap-locations').addEventListener('click', () => {
+        if (!originLocation || !destinationLocation) {
+            showMessage('Choose both a starting point and a destination before swapping them.', 'warning');
+            return;
+        }
+        const oldOrigin = originLocation;
+        const oldDestination = destinationLocation;
+        updateLocation('origin', oldDestination);
+        updateLocation('destination', oldOrigin);
+        locationStatus.textContent = 'Starting point and destination swapped.';
+    });
+
+    document.getElementById('origin-stop').addEventListener('change', function () {
+        if (!this.value) return;
+        const [latitude, longitude] = this.value.split(',').map(Number);
+        updateLocation('origin', {latitude, longitude, name: this.selectedOptions[0].dataset.label}, true);
+        locationStatus.textContent = 'Starting bus station selected.';
+    });
+
+    document.getElementById('destination-stop').addEventListener('change', function () {
+        if (!this.value) return;
+        const option = this.selectedOptions[0];
+        updateLocation('destination', {
+            latitude: option.dataset.lat,
+            longitude: option.dataset.lon,
+            name: option.dataset.label
+        }, true);
+    });
+
+    document.getElementById('use-location').addEventListener('click', function () {
+        if (!navigator.geolocation) {
+            locationStatus.textContent = 'This browser does not support location. Search for an area or choose a station.';
+            return;
+        }
+        locationStatus.textContent = 'Requesting location permission…';
+        navigator.geolocation.getCurrentPosition(position => {
+            updateLocation('origin', {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                name: 'My current location'
+            });
+            const nearest = knownStops.reduce((closest, stop) => {
+                const distance = distanceMeters(originLocation, stop);
+                return !closest || distance < closest.distance
+                    ? {stop, distance}
+                    : closest;
+            }, null);
+            if (nearest) {
+                window.BusTrackI18n.setText(
+                    locationStatus,
+                    'Location found. Nearest recorded stop: {stop} ({distance} m). Your exact location is used for this search.',
+                    {stop: nearest.stop.name, distance: Math.round(nearest.distance)}
+                );
+            } else {
+                window.BusTrackI18n.setText(
+                    locationStatus,
+                    'Location found. No recorded bus stop is currently available nearby.'
+                );
+            }
+        }, error => {
+            const messages = {
+                1: 'Location permission was denied. Search for an area or choose a station instead.',
+                2: 'Your location is unavailable. Search for an area or choose a station instead.',
+                3: 'Location request timed out. Try again or choose a station.'
+            };
+            window.BusTrackI18n.setText(
+                locationStatus,
+                messages[error.code] || 'Your location could not be determined. Search for an area instead.'
+            );
+        }, {enableHighAccuracy: true, timeout: 10000, maximumAge: 30000});
+    });
+
+    map.on('click', event => {
+        const role = document.getElementById('map-pick-target').value;
+        updateLocation(role, {
+            latitude: event.latlng.lat,
+            longitude: event.latlng.lng,
+            name: role === 'origin' ? 'Map-selected starting point' : 'Map-selected destination'
+        });
+    });
+
+    function addReservationForm(card, trip, route) {
+        if (!isAuthenticated) {
+            const loginLink = addText(card, 'a', 'Sign in to request seats', 'btn btn-sm btn-outline-primary mt-2');
+            loginLink.href = '{% url "login" %}';
+            return;
+        }
+        const form = document.createElement('form');
+        form.className = 'd-flex flex-wrap gap-2 align-items-center mt-2';
+        const csrf = document.querySelector('#journey-form [name=csrfmiddlewaretoken]').value;
+        const addHidden = (name, value) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.appendChild(input);
+        };
+        addHidden('csrfmiddlewaretoken', csrf);
+        addHidden('trip', trip.id);
+        addHidden('boarding_stop', route.boarding_stop_id);
+        addHidden('destination_stop', route.destination_stop_id);
+        const passengers = document.createElement('input');
+        passengers.className = 'form-control form-control-sm';
+        passengers.type = 'number';
+        passengers.name = 'passengers';
+        passengers.min = '1';
+        passengers.max = String(trip.capacity);
+        passengers.value = '1';
+        passengers.required = true;
+        passengers.setAttribute('aria-label', 'Number of passengers');
+        passengers.style.maxWidth = '105px';
+        const submit = addText(form, 'button', 'Request seats', 'btn btn-sm btn-primary');
+        submit.type = 'submit';
+        submit.disabled = trip.seats_remaining < 1;
+        form.insertBefore(passengers, submit);
+        const status = addText(card, 'p', '', 'small mb-0 mt-2');
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            submit.disabled = true;
+            try {
+                const response = await fetch('{% url "create_seat_reservation" %}', {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: {'X-CSRFToken': csrf}
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Seat request failed.');
+                status.textContent = data.message;
+                status.classList.add('text-success');
+            } catch (error) {
+                status.textContent = error.message;
+                status.classList.add('text-danger');
+                submit.disabled = false;
+            }
+        });
+        card.appendChild(form);
+    }
+
+    function drawResults(data) {
+        journeyLayer.clearLayers();
+        if (originMarker) originMarker.addTo(journeyLayer);
+        if (destinationMarker) destinationMarker.addTo(journeyLayer);
+        resultPanel.replaceChildren();
+        if (!data.routes.length) {
+            showMessage(data.message || 'No route matches these places in the current transit data.', 'warning');
+            return;
+        }
+        const routeColors = ['#155eef', '#08916f', '#db6b12', '#7b4bd1'];
+        data.routes.forEach(route => {
+            const card = document.createElement('article');
+            card.className = 'journey-option mb-3';
+            addText(card, 'span', route.code, 'route-code');
+            addText(card, 'h2', route.name, 'h5 fw-bold mt-2');
+            if (route.kind === 'transfer') {
+                addText(card, 'p', `Change buses at ${route.transfer_stop}. This connection uses two recorded route segments.`, 'small fw-semibold text-primary');
+                route.legs.forEach((leg, index) => {
+                    addText(card, 'p', `${index + 1}. Board ${leg.code} (${leg.direction.toLowerCase()}) at ${leg.path[0].name}; leave at ${leg.path[leg.path.length - 1].name}.`, 'small mb-1');
+                    if (leg.path.length > 1) {
+                        L.polyline(leg.path.map(stop => [stop.latitude, stop.longitude]), {
+                            color: routeColors[index % routeColors.length],
+                            weight: 5,
+                            opacity: 0.8
+                        }).addTo(journeyLayer);
+                    }
+                });
+            } else if (route.path.length > 1) {
+                L.polyline(route.path.map(stop => [stop.latitude, stop.longitude]), {color: routeColors[0], weight: 5, opacity: 0.75}).addTo(journeyLayer);
+            }
+            addText(card, 'p', `Walk about ${Math.round(route.walking_distance_meters)} m to board at ${route.boarding_stop}.`, 'small text-muted');
+            addText(card, 'p', `Ride to ${route.destination_stop}, then walk about ${Math.round(route.destination_walking_distance_meters)} m to ${route.destination_label}.`, 'small mb-2');
+            addText(card, 'p', `Indicative total: about ${route.estimated_bus_distance_km} km by bus-stop coordinates, ${route.estimated_bus_minutes + route.estimated_walking_minutes} min including walking.`, 'small fw-semibold mb-1');
+            addText(card, 'p', route.estimate_basis, 'small text-muted mb-2');
+            route.buses.forEach(bus => {
+                const busBox = document.createElement('div');
+                busBox.className = 'journey-bus-status';
+                addText(busBox, 'strong', bus.bus, 'me-2');
+                addText(busBox, 'span', bus.status, 'badge bg-light text-dark');
+                if (bus.eta_minutes !== null) {
+                    addText(busBox, 'p', `Approx. ${bus.eta_minutes} min · about ${(bus.distance_meters / 1000).toFixed(1)} km · arrival around ${bus.arrival_at}`, 'small mb-1 mt-2');
+                    addText(busBox, 'p', `Estimate based on ${bus.eta_basis}; not a guaranteed timetable.`, 'small text-muted mb-0');
+                } else {
+                    addText(busBox, 'p', 'Arrival estimate unavailable until a recent bus GPS location is received.', 'small text-muted mb-0 mt-2');
+                }
+                card.appendChild(busBox);
+                if (bus.latitude !== null && bus.longitude !== null) {
+                    const marker = L.marker([bus.latitude, bus.longitude]).addTo(journeyLayer);
+                    const popup = document.createElement('strong');
+                    popup.textContent = `${bus.bus} · ${bus.status}`;
+                    marker.bindPopup(popup);
+                }
+            });
+            if (!route.buses.length) {
+                addText(
+                    card,
+                    'p',
+                    route.kind === 'transfer'
+                        ? 'Live buses and schedule matching for each transfer leg require current operator trip and GPS data.'
+                        : 'No active bus is currently assigned to this route.',
+                    'small text-muted mb-0'
+                );
+            }
+            if (route.scheduled_trips.length) {
+                addText(card, 'h3', 'Scheduled trips', 'h6 fw-bold mt-3');
+                route.scheduled_trips.forEach(trip => {
+                    const tripCard = document.createElement('div');
+                    tripCard.className = 'border rounded p-2 mt-2';
+                    addText(tripCard, 'p', `${trip.scheduled_for} · ${trip.bus} · ${trip.seats_remaining} places left`, 'small mb-1');
+                    addReservationForm(tripCard, trip, route);
+                    card.appendChild(tripCard);
+                });
+            } else {
+                addText(
+                    card,
+                    'p',
+                    route.kind === 'transfer'
+                        ? 'No confirmed schedule is available for this complete transfer journey.'
+                        : 'No future scheduled trips are currently published for this route.',
+                    'small text-muted mt-3 mb-0'
+                );
+            }
+            resultPanel.appendChild(card);
+        });
+        const bounds = [];
+        if (originLocation) bounds.push([originLocation.latitude, originLocation.longitude]);
+        if (destinationLocation) bounds.push([destinationLocation.latitude, destinationLocation.longitude]);
+        routeForBounds(data.routes).forEach(stop => bounds.push([stop.latitude, stop.longitude]));
+        if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds).pad(0.15));
+    }
+
+    function routeForBounds(routes) {
+        return routes.reduce((all, route) => all.concat(route.path), []);
+    }
+
+    document.getElementById('journey-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!originLocation) {
+            showMessage('Search for a starting area, choose a station, or share your location.', 'warning');
+            return;
+        }
+        if (!destinationLocation) {
+            showMessage('Search for a destination or choose a recorded station.', 'warning');
+            return;
+        }
+        if (distanceMeters(originLocation, destinationLocation) < 20) {
+            showMessage('Starting point and destination must be different locations.', 'warning');
+            return;
+        }
+        showMessage('Checking verified routes, scheduled trips, and recent bus locations…', 'info');
+        const params = new URLSearchParams({
+            origin_lat: originLocation.latitude,
+            origin_lon: originLocation.longitude,
+            destination_lat: destinationLocation.latitude,
+            destination_lon: destinationLocation.longitude,
+            destination_label: destinationLocation.label
+        });
+        try {
+            const response = await fetch(`{% url "journey_options" %}?${params.toString()}`);
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Unable to search for journeys.');
+            drawResults(data);
+            const geometryResponse = await fetch(`{% url "route_geometry" %}?${params.toString()}`);
+            const geometry = await geometryResponse.json();
+            if (!geometryResponse.ok) throw new Error(geometry.error || 'Road preview is unavailable.');
+            const roadPreview = L.polyline(geometry.coordinates, {
+                color: '#c87513',
+                weight: 4,
+                opacity: 0.85,
+                dashArray: '8 7'
+            }).addTo(journeyLayer);
+            roadPreview.bindTooltip(window.t('Road preview only; not a published bus route.'));
+            const previewNotice = document.createElement('div');
+            previewNotice.className = 'alert alert-light border small mb-3';
+            window.BusTrackI18n.setText(
+                previewNotice,
+                '{notice} Approx. {distance} km, {duration} min by road. Source: {source}.',
+                {
+                    notice: window.t(geometry.notice),
+                    distance: geometry.distance_km,
+                    duration: geometry.duration_minutes,
+                    source: window.t(geometry.source)
+                }
+            );
+            resultPanel.prepend(previewNotice);
+        } catch (error) {
+            showMessage(error.message, 'danger');
+        }
+    });
+}
+</script>
+{% endblock %}

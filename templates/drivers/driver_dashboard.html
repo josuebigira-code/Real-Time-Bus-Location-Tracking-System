@@ -1,0 +1,198 @@
+{% extends 'base.html' %}
+{% block title %}Driver Dashboard | BusTrack Rwanda{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Driver Dashboard</h1>
+            <p class="text-muted mb-0">{{ request.user.get_full_name|default:request.user.username }}</p>
+        </div>
+        <span class="badge bg-primary-subtle text-primary px-3 py-2">{{ driver.status }}</span>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card content-card border-0 h-100">
+                <div class="card-header bg-white fw-bold">Current Assignment</div>
+                <div class="card-body">
+                    {% if active_trip %}
+                        <dl class="row mb-3">
+                            <dt class="col-sm-4">Bus</dt><dd class="col-sm-8">{{ active_trip.bus.registration_number }}</dd>
+                            <dt class="col-sm-4">Route</dt><dd class="col-sm-8">{{ active_trip.route }}</dd>
+                            <dt class="col-sm-4">Started</dt><dd class="col-sm-8">{{ active_trip.started_at|date:"d M Y, H:i" }}</dd>
+                        </dl>
+                        <form method="post" action="{% url 'trip_end' active_trip.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button class="btn btn-danger" type="submit">End Trip</button>
+                        </form>
+                        <hr>
+                        <h2 class="h6 fw-bold">Share live GPS location</h2>
+                        <p class="small text-muted">On your phone, allow location access and keep this page open during the trip. GPS sharing requires a secure HTTPS connection outside localhost. Locations outside Kigali are rejected.</p>
+                        <form id="gps-form" method="post" action="{% url 'trip_location' active_trip.pk %}">
+                            {% csrf_token %}
+                            <div class="row g-2">
+                                <div class="col-md-4"><input class="form-control" name="latitude" id="gps-latitude" placeholder="Latitude" readonly required></div>
+                                <div class="col-md-4"><input class="form-control" name="longitude" id="gps-longitude" placeholder="Longitude" readonly required></div>
+                                <div class="col-md-4"><input class="form-control" name="speed_kmh" id="gps-speed" placeholder="Speed km/h" readonly></div>
+                                <input type="hidden" name="heading_degrees" id="gps-heading">
+                                <input type="hidden" name="accuracy_meters" id="gps-accuracy">
+                            </div>
+                            <button type="button" id="toggle-gps" class="btn btn-primary mt-3">
+                                <i class="bi bi-broadcast"></i> Start live GPS sharing
+                            </button>
+                            <div id="gps-result" class="small mt-2" role="status" aria-live="polite">GPS sharing is off.</div>
+                        </form>
+                    {% else %}
+                        <p class="text-muted">No active trip. Start an authorized scheduled trip below.</p>
+                        {% for trip in scheduled_trips %}
+                            <div class="d-flex flex-wrap justify-content-between align-items-center border-top py-3 gap-2">
+                                <span>{{ trip.route }} - {{ trip.bus.registration_number }}{% if trip.scheduled_for %} · {{ trip.scheduled_for|date:"D d M, H:i" }}{% endif %} · {{ trip.seats_remaining }} seats available</span>
+                                <form method="post" action="{% url 'trip_start' trip.pk %}">
+                                    {% csrf_token %}
+                                    <button class="btn btn-sm btn-primary" type="submit">Start</button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+            <section class="card content-card border-0 mt-4">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <strong><i class="bi bi-people-fill text-primary me-2"></i>Passenger boarding requests</strong>
+                    <span class="small text-muted">Only driver-approved places count as confirmed seats.</span>
+                </div>
+                <div class="card-body">
+                    {% for reservation in boarding_reservations %}
+                        <article class="border rounded-3 p-3 mb-3">
+                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                <div>
+                                    <strong>{{ reservation.passenger.get_full_name|default:reservation.passenger.username }}</strong>
+                                    <span class="badge {% if reservation.status == 'APPROVED' %}bg-success{% else %}bg-warning text-dark{% endif %} ms-2">{{ reservation.get_status_display }}</span>
+                                    <p class="mb-1 mt-2">{{ reservation.trip.route }} · {{ reservation.trip.bus.registration_number }}</p>
+                                    <p class="small text-muted mb-1">{{ reservation.boarding_stop.name }} → {{ reservation.destination_stop.name }}</p>
+                                    <p class="small text-muted mb-0">{{ reservation.trip.scheduled_for|date:"D d M, H:i" }} · Asked for {{ reservation.requested_passengers }} · {{ reservation.seats_left }} seats available</p>
+                                </div>
+                                {% if reservation.status == 'PENDING' %}
+                                    <div class="d-flex flex-wrap gap-2 align-items-start">
+                                        <form method="post" action="{% url 'update_seat_reservation' reservation.pk %}" class="d-flex gap-2 align-items-center">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="approve">
+                                            <label class="visually-hidden" for="approved-{{ reservation.pk }}">Passengers to approve</label>
+                                            <input id="approved-{{ reservation.pk }}" class="form-control form-control-sm" type="number" name="approved_passengers" min="1" max="{{ reservation.approvable_passengers }}" value="{{ reservation.approvable_passengers }}" aria-label="Passengers to approve" style="max-width: 90px" {% if not reservation.approvable_passengers %}disabled{% endif %}>
+                                            <button class="btn btn-sm btn-success" type="submit" {% if not reservation.approvable_passengers %}disabled{% endif %}>Approve places</button>
+                                        </form>
+                                        <form method="post" action="{% url 'update_seat_reservation' reservation.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="reject">
+                                            <button class="btn btn-sm btn-outline-danger" type="submit">Decline</button>
+                                        </form>
+                                    </div>
+                                {% else %}
+                                    <strong class="text-success">{{ reservation.approved_passengers }} place{{ reservation.approved_passengers|pluralize }} confirmed</strong>
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% empty %}
+                        <p class="text-muted mb-0">No passengers are currently waiting for a boarding approval on your scheduled or active trips.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <div class="card content-card border-0">
+                <div class="card-header bg-white fw-bold">Driver Information</div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-5">Assigned Bus</dt><dd class="col-7">{{ driver.assigned_bus|default:"Not assigned" }}</dd>
+                        <dt class="col-5">Assigned Route</dt><dd class="col-7">{{ driver.assigned_route|default:"Not assigned" }}</dd>
+                        <dt class="col-5">License</dt><dd class="col-7">{{ driver.license_number }}</dd>
+                        <dt class="col-5">Phone</dt><dd class="col-7">{{ driver.phone_number }}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(() => {
+    const form = document.getElementById('gps-form');
+    if (!form) return;
+    const button = document.getElementById('toggle-gps');
+    const status = document.getElementById('gps-result');
+    let watchId = null;
+    let lastSentAt = 0;
+    let sending = false;
+
+    async function publishPosition(position) {
+        const now = Date.now();
+        if (sending || now - lastSentAt < 10000) return;
+        const {latitude, longitude, speed, heading, accuracy} = position.coords;
+        document.getElementById('gps-latitude').value = latitude;
+        document.getElementById('gps-longitude').value = longitude;
+        document.getElementById('gps-speed').value = speed === null ? '' : (speed * 3.6).toFixed(1);
+        document.getElementById('gps-heading').value = heading === null ? '' : heading.toFixed(1);
+        document.getElementById('gps-accuracy').value = accuracy;
+        sending = true;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: {'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value}
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Unable to share GPS location.');
+            lastSentAt = now;
+            status.textContent = `Location shared · accuracy ±${Math.round(accuracy)} m · ${new Date(data.recorded_at).toLocaleTimeString()}`;
+        } catch (error) {
+            status.textContent = error.message;
+            status.classList.add('text-danger');
+        } finally {
+            sending = false;
+        }
+    }
+
+    function stopSharing() {
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        button.innerHTML = '<i class="bi bi-broadcast"></i> Start live GPS sharing';
+        button.classList.remove('btn-danger');
+        button.classList.add('btn-primary');
+        status.textContent = 'GPS sharing is off.';
+    }
+
+    button.addEventListener('click', () => {
+        if (watchId !== null) {
+            stopSharing();
+            return;
+        }
+        if (!navigator.geolocation) {
+            status.textContent = 'This browser does not support GPS location.';
+            return;
+        }
+        if (!window.isSecureContext) {
+            status.textContent = 'GPS requires HTTPS on a phone. Use a secure site connection and try again.';
+            return;
+        }
+        status.textContent = 'Requesting GPS permission…';
+        watchId = navigator.geolocation.watchPosition(
+            publishPosition,
+            error => {
+                status.textContent = error.code === 1
+                    ? 'Location permission denied. Enable it in browser settings to share GPS.'
+                    : 'GPS signal is unavailable. Check location services and try again.';
+                stopSharing();
+            },
+            {enableHighAccuracy: true, maximumAge: 5000, timeout: 20000}
+        );
+        button.innerHTML = '<i class="bi bi-stop-circle"></i> Stop live GPS sharing';
+        button.classList.replace('btn-primary', 'btn-danger');
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && watchId !== null) {
+            status.textContent = 'Keep this page open and active for continuous GPS updates.';
+        }
+    });
+})();
+</script>
+{% endblock %}

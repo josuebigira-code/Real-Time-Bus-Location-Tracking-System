@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}About BusTrack Rwanda{% endblock %}
+{% block content %}
+<div class="container py-5">
+    <header class="page-heading mb-4">
+        <span class="section-kicker">About BusTrack Rwanda</span>
+        <h1 class="h2 fw-bold mt-2">Helping Kigali travel with better information</h1>
+        <p class="text-muted mb-0">A public-transport information project connecting passengers, bus operators, and drivers.</p>
+    </header>
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <section class="card content-card border-0 h-100">
+                <div class="card-body p-4 p-lg-5">
+                    <h2 class="h4 fw-bold">Our story</h2>
+                    <p>BusTrack Rwanda began as a project to make everyday bus journeys easier to understand: where routes and stops are recorded, whether an authorized bus is sharing a recent location, and how passengers can plan around the information available.</p>
+                    <p class="mb-0">The service is being built around verified operator and community data. A map search result is a place, not proof that a bus stops there; route, timetable, and arrival information is shown only when it has been added to the system.</p>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <section class="card content-card border-0 h-100">
+                <div class="card-body p-4 p-lg-5">
+                    <h2 class="h4 fw-bold">Our vision</h2>
+                    <p>Make public transport information easier to access and more dependable for people travelling around Kigali.</p>
+                    <h2 class="h4 fw-bold mt-4">Our mission</h2>
+                    <p class="mb-0">Help passengers, operators, and drivers share useful, timely journey information while being clear about what is verified and what is only an estimate.</p>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card content-card border-0 h-100">
+                <div class="card-body p-4">
+                    <h2 class="h4 fw-bold"><i class="bi bi-bullseye text-primary me-2"></i>What we aim to do</h2>
+                    <ul class="mb-0">
+                        <li>Give passengers a map and searchable Kigali place names.</li>
+                        <li>Show operator-published routes, stops, and scheduled trips.</li>
+                        <li>Display bus locations only when drivers share GPS from an authorized trip.</li>
+                        <li>Let passengers request seats and drivers confirm available places.</li>
+                        <li>Keep estimates clearly labelled and never present them as guaranteed timetables.</li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card content-card border-0 h-100">
+                <div class="card-body p-4">
+                    <h2 class="h4 fw-bold"><i class="bi bi-signpost-split text-success me-2"></i>How to use the site</h2>
+                    <ol class="mb-0">
+                        <li>Open <a href="{% url 'journey_planner' %}">Plan Journey</a>, search for your starting area and destination, or share your location.</li>
+                        <li>Review any matching route, boarding stop, live GPS, and scheduled trips shown.</li>
+                        <li>Sign in to request seats on a listed scheduled trip. Wait for the driver’s approval before relying on those places.</li>
+                        <li>Use <a href="{% url 'live_tracking' %}">Live Tracking</a> to see current authorized bus positions.</li>
+                        <li>Drivers sign in to their driver account to start trips, share GPS, and manage passenger requests.</li>
+                    </ol>
+                </div>
+            </section>
+        </div>
+    </div>
+    <div class="alert alert-info mt-4 mb-0">
+        Place search uses OpenStreetMap. Route coverage, schedules, and available live buses depend on data entered by authorized transport operators and drivers.
+    </div>
+</div>
+{% endblock %}

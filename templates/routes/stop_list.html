@@ -1,65 +1,77 @@
-
 {% extends 'base.html' %}
-
-{% block title %}Bus Stops | BusTrack Rwanda{% endblock %}
-
+{% block title %}Kigali Bus Stops | BusTrack Rwanda{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">{% endblock %}
 {% block content %}
-
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h2 class="fw-bold">Bus Stop Management</h2>
-        <p class="text-muted">Manage bus stops and their geographical locations.</p>
-    </div>
-
-    <a href="#" class="btn btn-primary">
-        <i class="bi bi-plus-circle"></i> Add Bus Stop
-    </a>
-</div>
-
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-white">
-        <h5 class="fw-bold mb-0">Registered Bus Stops</h5>
-    </div>
-
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th>#</th>
-                        <th>Stop Name</th>
-                        <th>Latitude</th>
-                        <th>Longitude</th>
-                        <th>Location</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for stop in stops %}
-                    <tr>
-                        <td>{{ forloop.counter }}</td>
-                        <td>{{ stop.name }}</td>
-                        <td>{{ stop.latitude }}</td>
-                        <td>{{ stop.longitude }}</td>
-                        <td>{{ stop.location }}</td>
-                        <td>
-                            <a href="#" class="btn btn-sm btn-outline-primary">View</a>
-                            <a href="#" class="btn btn-sm btn-outline-warning">Edit</a>
-                        </td>
-                    </tr>
-
-                    {% empty %}
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
-                            No bus stops have been registered yet.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+<div class="container py-5">
+    <header class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+            <span class="section-kicker">Find a boarding point</span>
+            <h1 class="h2 fw-bold mt-2 mb-1">Bus stops & bus parks</h1>
+            <p class="text-muted mb-0">Locations are shown only when valid coordinates are recorded.</p>
         </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'journey_planner' %}" class="btn btn-primary"><i class="bi bi-sign-turn-right me-1"></i>Plan journey</a>
+            {% if can_manage %}<a href="{% url 'stop_create' %}" class="btn btn-outline-primary">Add stop</a>{% endif %}
+        </div>
+    </header>
+
+    <div class="card content-card border-0 overflow-hidden mb-4">
+        <div class="card-header bg-white fw-bold"><i class="bi bi-geo-alt text-primary me-2"></i>Stops in Kigali</div>
+        <div id="stop-map" class="transit-map transit-map-large"></div>
+    </div>
+
+    <form method="get" class="search-panel d-flex gap-2 mb-3">
+        <label class="visually-hidden" for="stop-search">Search bus stops</label>
+        <input id="stop-search" class="form-control" type="search" name="q" value="{{ search }}" placeholder="Search stop or neighborhood">
+        <button class="btn btn-primary" type="submit" aria-label="Search stops"><i class="bi bi-search"></i></button>
+    </form>
+    <div class="row g-3">
+        {% for stop in stops %}
+            <div class="col-md-6 col-xl-4">
+                <article class="stop-card h-100">
+                    <div class="d-flex gap-3">
+                        <span class="stop-icon"><i class="bi bi-geo-alt-fill"></i></span>
+                        <div>
+                            <h2 class="h6 fw-bold mb-1">{{ stop.name }}</h2>
+                            <p class="small text-muted mb-2">{{ stop.address|default:"Kigali" }}</p>
+                            <a href="https://www.openstreetmap.org/?mlat={{ stop.latitude }}&mlon={{ stop.longitude }}#map=17/{{ stop.latitude }}/{{ stop.longitude }}" target="_blank" rel="noopener noreferrer" class="small">Open map <i class="bi bi-box-arrow-up-right"></i></a>
+                        </div>
+                    </div>
+                    {% if can_manage %}<div class="mt-3"><a class="btn btn-sm btn-outline-secondary" href="{% url 'stop_edit' stop.pk %}">Edit</a></div>{% endif %}
+                </article>
+            </div>
+        {% empty %}
+            <div class="col-12">
+                <div class="empty-state">
+                    <i class="bi bi-geo"></i>
+                    <h2 class="h5 fw-bold">No verified Kigali stops available</h2>
+                    <p class="mb-0">The existing database has no valid Kigali stop coordinates yet. Stops with coordinates outside the Kigali area are hidden so they are not shown in the wrong place. An operator or administrator can add verified stops.</p>
+                </div>
+            </div>
+        {% endfor %}
     </div>
 </div>
-
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+if (typeof L !== 'undefined') {
+    const map = L.map('stop-map').setView([-1.9441, 30.0619], 12);
+    window.busTrackAddMapTiles(map);
+    fetch('{% url "route_map_data" %}').then(response => response.json()).then(data => {
+        data.stops.forEach(stop => {
+            const marker = L.marker([stop.latitude, stop.longitude]).addTo(map);
+            const popup = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = stop.name;
+            popup.appendChild(title);
+            if (stop.address) {
+                const address = document.createElement('div');
+                address.textContent = stop.address;
+                popup.appendChild(address);
+            }
+            marker.bindPopup(popup);
+        });
+        if (data.stops.length) map.fitBounds(L.latLngBounds(data.stops.map(stop => [stop.latitude, stop.longitude])).pad(0.15));
+    });
+}
+</script>
 {% endblock %}
