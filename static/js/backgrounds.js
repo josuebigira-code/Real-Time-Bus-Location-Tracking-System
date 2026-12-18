@@ -1,18 +1,19 @@
 (function () {
+    const staticRoot = new URL(document.body.dataset.staticUrl, window.location.href);
     const backgrounds = [
-        '/static/images/KIGALI - RWANDA 🇷🇼 (1).jpg',
-        '/static/images/kigali-public-transport.jpg',
-        '/static/images/Kigali (2).jpg',
-        '/static/images/kigali-city-bus-park.jpg',
-        '/static/images/Kigali convention center (1).jpg',
-        '/static/images/Kigali Convention center.jpg',
-        '/static/images/Kigali, RWANDA 🇷🇼.jpg',
-        '/static/images/Kigali (1).jpg',
-        '/static/images/Scenic Kigali Cityscape & Rolling Green Hills 🏙️🇷🇼 (1).jpg',
-        '/static/images/Rwanda.jpg',
-        '/static/images/Kigali convention.jpg',
-        '/static/images/Kigali (1) - Copy.jpg'
-    ];
+        'KIGALI - RWANDA 🇷🇼 (1).jpg',
+        'kigali-public-transport.jpg',
+        'Kigali (2).jpg',
+        'kigali-city-bus-park.jpg',
+        'Kigali convention center (1).jpg',
+        'Kigali Convention center.jpg',
+        'Kigali, RWANDA 🇷🇼.jpg',
+        'Kigali (1).jpg',
+        'Scenic Kigali Cityscape & Rolling Green Hills 🏙️🇷🇼 (1).jpg',
+        'Rwanda.jpg',
+        'Kigali convention.jpg',
+        'Kigali (1) - Copy.jpg'
+    ].map(filename => new URL(`images/${filename}`, staticRoot).href);
     const pageBackgrounds = {
         '/': backgrounds[0],
         '/tracking/live/': backgrounds[1],
@@ -34,17 +35,7 @@
     const shuffleButton = document.getElementById('background-shuffle');
     if (!layers[0] || !layers[1] || !shuffleButton) return;
 
-    const availableBackgrounds = backgrounds.filter(path => {
-        try {
-            const url = new URL(path, window.location.href);
-            return url.origin === window.location.origin && url.pathname.startsWith('/static/');
-        } catch (error) {
-            return false;
-        }
-    });
-    const backgroundsToUse = availableBackgrounds.length
-        ? availableBackgrounds
-        : ['/static/images/kigali-public-transport.jpg'];
+    const backgroundsToUse = backgrounds;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let activeLayer = 0;
     let currentBackground = null;

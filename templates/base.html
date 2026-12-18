@@ -14,7 +14,7 @@
     <script src="{% static 'js/maps.js' %}?v=20261217-3"></script>
     {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body data-static-url="{% get_static_prefix %}">
 <div class="ambient-media" aria-hidden="true">
     <div class="ambient-background ambient-background-one" id="ambient-background-one"></div>
     <div class="ambient-background ambient-background-two" id="ambient-background-two"></div>
